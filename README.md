@@ -3,6 +3,9 @@
 Tablero web responsive (Bootstrap 5 + Chart.js + DataTables) servido por una API .NET 10 sobre PostgreSQL (Neon).
 Moneda COP, hora de Colombia (UTC-5) y clientes seudonimizados (Ley 1581 de 2012).
 
+> **Motor de base de datos:** el proyecto usa **PostgreSQL** en lugar de SQL Server para poder desplegarlo gratis
+> en Neon. La arquitectura es la misma: API .NET con endpoints JSON que agregan los datos en la base.
+
 ```
 ├── Dockerfile · render.yaml     despliegue en Render (una sola URL: la API sirve también el frontend)
 ├── frontend/                    HTML, CSS (tema claro/oscuro) y JS

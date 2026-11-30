@@ -28,7 +28,7 @@
           this.setModo('api');
           return await r.json();
         } catch (e) {
-          // Un error HTTP (p. ej. 500 por caída de SQL Server) NUNCA se oculta con datos demo:
+          // Un error HTTP (p. ej. 500 por caída de la base de datos) NUNCA se oculta con datos demo:
           // la gerencia podría tomar decisiones sobre cifras falsas.
           if (e.validacion || e.http || !CFG.permitirDemo) throw e;
           console.warn('[Dashboard] API inalcanzable → modo demostración.', e);

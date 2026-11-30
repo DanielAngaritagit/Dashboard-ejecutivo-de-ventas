@@ -17,12 +17,26 @@ public sealed class LoginDto
     public bool Recordar { get; set; }
 }
 
+public sealed class ConfiguracionInicialDto
+{
+    [Required, StringLength(20)] public string Codigo { get; set; } = "";
+    [Required, StringLength(120, MinimumLength = 2)] public string Nombre { get; set; } = "";
+    [Required, EmailAddress, StringLength(150)] public string Email { get; set; } = "";
+    [Required, StringLength(200)] public string Password { get; set; } = "";
+}
+
+public sealed class CambiarClaveDto
+{
+    [Required, StringLength(200)] public string Actual { get; set; } = "";
+    [Required, StringLength(200)] public string Nueva { get; set; } = "";
+}
+
 public sealed record UsuarioSesionDto(string Nombre, string Email, string Rol);
 
 /// <summary>
-/// Inicio y cierre de sesión con cookie HttpOnly + Secure + SameSite=Strict.
-/// Contraseñas con PBKDF2 (ASP.NET Core Identity); bloqueo de 15 min tras 5 intentos fallidos;
-/// límite de 10 intentos por minuto por IP.
+/// Inicio y cierre de sesión (cookie HttpOnly + Secure + SameSite=Strict), configuración inicial
+/// del primer administrador y cambio de la propia contraseña.
+/// Contraseñas con PBKDF2; bloqueo de 15 min tras 5 intentos fallidos; 10 intentos/min por IP.
 /// </summary>
 [ApiController]
 [Route("api/auth")]
@@ -30,6 +44,7 @@ public sealed record UsuarioSesionDto(string Nombre, string Email, string Rol);
 public sealed class AuthController(
     UsuarioRepository repo,
     IPasswordHasher<Usuario> hasher,
+    CodigoConfiguracionInicial codigo,
     IConfiguration cfg,
     ILogger<AuthController> log) : ControllerBase
 {
@@ -40,18 +55,55 @@ public sealed class AuthController(
     private static readonly string HashFicticio =
         new PasswordHasher<Usuario>().HashPassword(new Usuario(), Guid.NewGuid().ToString("N"));
 
-    /// <summary>Configuración pública para la pantalla de login (aviso de demostración y credenciales demo).</summary>
+    /// <summary>Estado público para la pantalla de login: configuración inicial pendiente, aviso de demostración y acceso demo.</summary>
     [AllowAnonymous]
     [HttpGet("config")]
-    public IActionResult Config()
+    public async Task<IActionResult> Config()
     {
-        var mostrarDemo = cfg.GetValue("Auth:MostrarCredencialesDemo", false)
-                          && !string.IsNullOrWhiteSpace(cfg["Auth:DemoEmail"]) && !string.IsNullOrEmpty(cfg["Auth:DemoPassword"]);
+        var aj = await repo.AjustesAsync();
+        var requiereConfiguracion = await repo.ContarAsync() == 0;
+        object? demo = null;
+        if (aj.TryGetValue("demo_email", out var de) && aj.TryGetValue("demo_password", out var dp))
+        {
+            var u = await repo.PorEmailAsync(de);
+            if (u is { Activo: true, Rol: Roles.Demo }) demo = new { email = de, password = dp };
+        }
         return Ok(new
         {
-            modoDemostracion = cfg.GetValue("Aplicacion:ModoDemostracion", true),
-            demo = mostrarDemo ? new { email = cfg["Auth:DemoEmail"], password = cfg["Auth:DemoPassword"] } : null,
+            requiereConfiguracion,
+            modoDemostracion = ModoDemostracion(aj, cfg),
+            demo,
         });
+    }
+
+    public static bool ModoDemostracion(IReadOnlyDictionary<string, string> aj, IConfiguration cfg) =>
+        aj.TryGetValue("modo_demostracion", out var v) ? v == "true" : cfg.GetValue("Aplicacion:ModoDemostracion", true);
+
+    /// <summary>Crea el primer administrador (sólo si no existe ningún usuario y con el código de los logs).</summary>
+    [AllowAnonymous]
+    [HttpPost("configuracion-inicial")]
+    [EnableRateLimiting("login")]
+    public async Task<IActionResult> ConfiguracionInicial([FromBody] ConfiguracionInicialDto dto)
+    {
+        if (await repo.ContarAsync() > 0)
+            return Problema(StatusCodes.Status409Conflict, "La aplicación ya fue configurada. Inicie sesión.");
+        if (!codigo.Verificar(dto.Codigo))
+        {
+            log.LogWarning("Código de configuración inicial incorrecto desde {Ip}", HttpContext.Connection.RemoteIpAddress);
+            return Problema(StatusCodes.Status400BadRequest, "El código de configuración no es válido. Cópielo de los logs del servidor.");
+        }
+        if (Sesion.ValidarClave(dto.Password, dto.Email) is { } err)
+            return Problema(StatusCodes.Status400BadRequest, err);
+
+        var id = await repo.CrearPrimerAdministradorAsync(dto.Email, dto.Nombre, hasher.HashPassword(new Usuario(), dto.Password));
+        if (id is null)
+            return Problema(StatusCodes.Status409Conflict, "La aplicación ya fue configurada. Inicie sesión.");
+
+        log.LogWarning("Primer administrador creado: usuario {Id}", id);
+        var u = (await repo.PorIdAsync(id.Value))!;
+        await repo.RegistrarAccesoAsync(u.UsuarioId);
+        await Sesion.IniciarAsync(HttpContext, u, recordar: false);
+        return Ok(new UsuarioSesionDto(u.Nombre, u.Email, u.Rol));
     }
 
     [AllowAnonymous]
@@ -59,7 +111,7 @@ public sealed class AuthController(
     [EnableRateLimiting("login")]
     public async Task<IActionResult> Login([FromBody] LoginDto dto)
     {
-        var u = await repo.PorEmailAsync(dto.Email.Trim());
+        var u = await repo.PorEmailAsync(dto.Email);
         if (u is null || !u.Activo)
         {
             hasher.VerifyHashedPassword(new Usuario(), HashFicticio, dto.Password);
@@ -85,23 +137,7 @@ public sealed class AuthController(
             await repo.ActualizarHashAsync(u.UsuarioId, hasher.HashPassword(u, dto.Password));
         }
         await repo.RegistrarAccesoAsync(u.UsuarioId);
-
-        var identidad = new ClaimsIdentity(
-        [
-            new Claim(ClaimTypes.NameIdentifier, u.UsuarioId.ToString()),
-            new Claim(ClaimTypes.Name, u.Nombre),
-            new Claim(ClaimTypes.Email, u.Email),
-            new Claim(ClaimTypes.Role, u.Rol),
-        ], CookieAuthenticationDefaults.AuthenticationScheme);
-
-        await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identidad),
-            new AuthenticationProperties
-            {
-                IsPersistent = dto.Recordar,                              // "Recordarme": sobrevive a cerrar el navegador
-                ExpiresUtc = DateTimeOffset.UtcNow.Add(dto.Recordar ? TimeSpan.FromDays(7) : TimeSpan.FromHours(8)),
-                AllowRefresh = true,
-            });
-
+        await Sesion.IniciarAsync(HttpContext, u, dto.Recordar);
         return Ok(new UsuarioSesionDto(u.Nombre, u.Email, u.Rol));
     }
 
@@ -119,6 +155,29 @@ public sealed class AuthController(
         User.FindFirstValue(ClaimTypes.Email) ?? "",
         User.FindFirstValue(ClaimTypes.Role) ?? ""));
 
+    /// <summary>Cambia la propia contraseña (no disponible para la cuenta demo compartida).</summary>
+    [HttpPost("cambiar-clave")]
+    [EnableRateLimiting("login")]
+    public async Task<IActionResult> CambiarClave([FromBody] CambiarClaveDto dto)
+    {
+        if (User.IsInRole(Roles.Demo))
+            return Problema(StatusCodes.Status403Forbidden, "La cuenta de demostración no puede cambiar su contraseña.");
+        var u = await repo.PorIdAsync(int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!));
+        if (u is null) return Unauthorized();
+        if (hasher.VerifyHashedPassword(u, u.HashClave, dto.Actual) == PasswordVerificationResult.Failed)
+            return Problema(StatusCodes.Status400BadRequest, "La contraseña actual no es correcta.");
+        if (Sesion.ValidarClave(dto.Nueva, u.Email) is { } err)
+            return Problema(StatusCodes.Status400BadRequest, err);
+
+        u.Sello = await repo.CambiarClaveAsync(u.UsuarioId, hasher.HashPassword(u, dto.Nueva));
+        // Las demás sesiones quedan cerradas (nuevo sello); ésta se renueva para no expulsar al usuario.
+        await Sesion.IniciarAsync(HttpContext, u, recordar: false);
+        return NoContent();
+    }
+
     private ObjectResult Problema(int status, string detalle) =>
-        Problem(detail: detalle, statusCode: status, title: status == 401 ? "No autorizado" : "Acceso bloqueado");
+        Problem(detail: detalle, statusCode: status, title: status switch
+        {
+            401 => "No autorizado", 403 => "Prohibido", 409 => "Conflicto", 429 => "Acceso bloqueado", _ => "Solicitud inválida",
+        });
 }

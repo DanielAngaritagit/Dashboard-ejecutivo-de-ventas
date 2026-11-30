@@ -26,6 +26,7 @@ builder.Services.AddSingleton<Seudonimizador>();
 builder.Services.AddScoped<DashboardRepository>();
 builder.Services.AddSingleton<UsuarioRepository>();
 builder.Services.AddSingleton<IPasswordHasher<Usuario>, PasswordHasher<Usuario>>();
+builder.Services.AddSingleton<CodigoConfiguracionInicial>();
 
 // Llaves que cifran la cookie de sesión, guardadas en PostgreSQL (sobreviven a reinicios de Render)
 builder.Services.AddDataProtection().SetApplicationName("dashboard-ventas");
@@ -54,18 +55,19 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
                 return Task.CompletedTask;
             },
             OnRedirectToAccessDenied = ctx => { ctx.Response.StatusCode = 403; return Task.CompletedTask; },
-            // Cada 5 minutos se comprueba que el usuario siga activo (desactivarlo cierra su sesión).
+            // Cada minuto se comprueba que el usuario siga activo y que su sello no haya cambiado
+            // (desactivarlo, cambiar su rol o su contraseña cierra sus sesiones abiertas).
             OnValidatePrincipal = async ctx =>
             {
                 if (DateTimeOffset.TryParse(ctx.Properties.GetString("validado"), out var t) &&
-                    DateTimeOffset.UtcNow - t < TimeSpan.FromMinutes(5))
+                    DateTimeOffset.UtcNow - t < TimeSpan.FromMinutes(1))
                 {
                     return;
                 }
                 var repo = ctx.HttpContext.RequestServices.GetRequiredService<UsuarioRepository>();
                 var id = int.TryParse(ctx.Principal?.FindFirstValue(ClaimTypes.NameIdentifier), out var n) ? n : 0;
                 var u = id > 0 ? await repo.PorIdAsync(id) : null;
-                if (u is null || !u.Activo)
+                if (u is null || !u.Activo || ctx.Principal?.FindFirstValue(Sesion.ClaimSello) != u.Sello.ToString())
                 {
                     ctx.RejectPrincipal();
                     await ctx.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);

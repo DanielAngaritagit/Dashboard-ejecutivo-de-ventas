@@ -17,18 +17,5 @@ services:
         value: "true"
       - key: BaseDatos__CargarDatosDemo
         value: "true"
-      # Inicio de sesión
-      - key: Auth__AdminEmail
-        sync: false
-      - key: Auth__AdminPassword
-        sync: false            # mínimo 12 caracteres
-      - key: Auth__AdminNombre
-        sync: false
-      - key: Auth__DemoEmail
-        sync: false            # opcional: cuenta para que los clientes prueben el producto
-      - key: Auth__DemoPassword
-        sync: false
-      - key: Auth__MostrarCredencialesDemo
-        value: "true"          # muestra el acceso demo en la pantalla de login
-      - key: Aplicacion__ModoDemostracion
-        value: "true"          # aviso de "datos representativos" en login, tablero y reportes
+      # Las cuentas NO se configuran aquí: en el primer arranque, la pantalla de login pide crear
+      # el administrador con un código de un solo uso que aparece en Render → Logs.

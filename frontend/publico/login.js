@@ -32,6 +32,7 @@
     .then((r) => (r.ok ? r.json() : null))
     .then((c) => {
       if (!c) return;
+      if (c.requiereConfiguracion) { mostrarConfiguracionInicial(); return; }
       $('avisoDemo').classList.toggle('d-none', !c.modoDemostracion);
       if (c.demo) {
         $('demoEmail').textContent = c.demo.email;
@@ -67,6 +68,42 @@
     btn.querySelector('.spinner-border').classList.toggle('d-none', !on);
     btn.querySelector('.txt').textContent = on ? 'Ingresando…' : 'Ingresar';
   }
+
+  // ---- Configuración inicial: crear el primer administrador ----
+  function mostrarConfiguracionInicial() {
+    $('vistaLogin').classList.add('d-none');
+    $('vistaConfig').classList.remove('d-none');
+    $('cfgCodigo').focus();
+  }
+
+  $('frmConfig').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const errC = $('msgErrorConfig'), b = $('btnConfig'), f = e.currentTarget;
+    const fallo = (m, campo) => { errC.textContent = m; errC.classList.remove('d-none'); if (campo) { campo.classList.add('is-invalid'); campo.focus(); } };
+    errC.classList.add('d-none');
+    f.querySelectorAll('.is-invalid').forEach((x) => x.classList.remove('is-invalid'));
+    const clave = $('cfgClave').value;
+    if (!f.checkValidity()) { const inv = f.querySelector(':invalid'); return fallo('Completa los campos marcados.', inv); }
+    if (!/[a-z]/i.test(clave) || !/\d/.test(clave)) return fallo('La contraseña debe combinar letras y números.', $('cfgClave'));
+    if (clave !== $('cfgClave2').value) return fallo('Las contraseñas no coinciden.', $('cfgClave2'));
+
+    b.disabled = true; b.querySelector('.spinner-border').classList.remove('d-none');
+    try {
+      const r = await fetch('/api/auth/configuracion-inicial', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ codigo: $('cfgCodigo').value.trim(), nombre: $('cfgNombre').value.trim(), email: $('cfgEmail').value.trim(), password: clave }),
+      });
+      if (r.ok) { location.replace('/'); return; }
+      const p = await r.json().catch(() => ({}));
+      if (r.status === 409) { location.reload(); return; }
+      fallo(p.detail || (r.status === 429 ? 'Demasiados intentos. Espera un minuto.' : 'No fue posible crear la cuenta.'));
+    } catch {
+      fallo('No hay conexión con el servidor.');
+    } finally {
+      b.disabled = false; b.querySelector('.spinner-border').classList.add('d-none');
+    }
+  });
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();

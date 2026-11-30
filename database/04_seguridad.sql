@@ -1,7 +1,8 @@
 /* =====================================================================
-   Seguridad: usuarios del tablero y llaves de cifrado de las cookies de sesión.
+   Seguridad: usuarios del tablero, ajustes de la aplicación y llaves de
+   cifrado de las cookies de sesión.
    Idempotente: la API lo ejecuta en CADA arranque (también sobre una base que ya
-   tenía datos), así una base existente en Neon recibe estas tablas sin pasos manuales.
+   tenía datos), así una base existente en Neon recibe estos cambios sin pasos manuales.
    ===================================================================== */
 
 CREATE SCHEMA IF NOT EXISTS seguridad;
@@ -19,6 +20,17 @@ CREATE TABLE IF NOT EXISTS seguridad.usuario (
     creado            timestamptz  NOT NULL DEFAULT now()
 );
 CREATE UNIQUE INDEX IF NOT EXISTS ux_usuario_email ON seguridad.usuario (lower(email));
+
+-- Sello de seguridad: cambia al modificar contraseña, rol o estado → invalida las sesiones abiertas.
+ALTER TABLE seguridad.usuario ADD COLUMN IF NOT EXISTS sello uuid NOT NULL DEFAULT gen_random_uuid();
+
+-- Ajustes de la aplicación editables desde la página de Administración
+-- (modo_demostracion, demo_email, demo_password).
+CREATE TABLE IF NOT EXISTS seguridad.ajuste (
+    clave       varchar(50) PRIMARY KEY,
+    valor       text        NOT NULL,
+    actualizado timestamptz NOT NULL DEFAULT now()
+);
 
 -- Llaves de ASP.NET Core Data Protection: persistirlas evita que todas las sesiones
 -- se cierren cada vez que Render reinicia o "despierta" el servicio.

@@ -51,37 +51,20 @@
   // ------------------------------------------------------------------ Sesión
   let modoDemostracion = true;
 
-  function irAlLogin() {
-    location.replace('/login.html?ReturnUrl=' + encodeURIComponent(location.pathname + location.search));
-  }
+  const irAlLogin = () => global.Cuenta.irAlLogin();
 
   /** Verifica la sesión (401 → login), pinta el menú de usuario y el aviso de datos representativos. */
   async function iniciarSesionUI() {
-    if (!CFG.requiereSesion) { mostrarAvisoDemo(true); return true; }
-    const [yo, conf] = await Promise.all([
-      fetch('/api/auth/yo', { headers: { Accept: 'application/json' } }),
-      fetch('/api/auth/config', { headers: { Accept: 'application/json' } }).then(r => (r.ok ? r.json() : {})).catch(() => ({})),
-    ]);
-    if (yo.status === 401) { irAlLogin(); return false; }
-    const u = await yo.json();
-    const iniciales = u.nombre.split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0].toUpperCase()).join('') || '?';
-    $('#lblIniciales').text(iniciales);
-    $('#lblNombre, #lblNombreMenu').text(u.nombre);
-    $('#lblEmail').text(u.email);
-    $('#lblRol').text(u.rol);
-    $('#menuUsuario').removeClass('d-none');
-    mostrarAvisoDemo(conf.modoDemostracion !== false);
+    if (!CFG.requiereSesion) { mostrarAvisoDemo(true); return true; }   // vista previa desde Apache
+    const s = await global.Cuenta.iniciar({ pagina: 'tablero' });
+    if (!s) return false;
+    modoDemostracion = s.config.modoDemostracion !== false;
     return true;
   }
 
   function mostrarAvisoDemo(on) {
     modoDemostracion = on;
     $('#bannerDemo, #pieDemo').toggleClass('d-none', !on);
-  }
-
-  async function cerrarSesion() {
-    try { await fetch('/api/auth/logout', { method: 'POST' }); } catch { /* se redirige igual */ }
-    location.replace('/login.html');
   }
 
   // ------------------------------------------------------------------ KPIs
@@ -330,7 +313,6 @@
   async function init() {
     try { if (!(await iniciarSesionUI())) return; }
     catch (e) { console.error(e); toast('No fue posible verificar la sesión. Recarga la página.', 'danger'); return; }
-    $('#btnSalir').on('click', cerrarSesion);
     pintarKpisEsqueleto();
     Graficas.crear();
     setTema(document.documentElement.getAttribute('data-bs-theme'), false);

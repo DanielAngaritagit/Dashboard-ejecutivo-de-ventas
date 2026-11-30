@@ -49,6 +49,7 @@
         </button>
       </div>
 
+      <div id="vistaLogin">
       <h1 class="h3 mb-1">Iniciar sesión</h1>
       <p class="text-body-secondary mb-4">Ingresa con tu correo corporativo.</p>
 
@@ -100,8 +101,47 @@
       </form>
 
       <p class="small text-body-secondary mt-4 mb-0">
-        ¿Olvidaste tu contraseña? Solicítala al administrador del tablero.
+        ¿Olvidaste tu contraseña? Pide al administrador del tablero que la restablezca.
       </p>
+      </div>
+
+      <!-- Configuración inicial: sólo aparece cuando aún no existe ningún usuario -->
+      <div id="vistaConfig" class="d-none">
+        <h1 class="h3 mb-1">Crear cuenta de administrador</h1>
+        <p class="text-body-secondary mb-3">Es la primera vez que se abre el tablero. Esta cuenta podrá crear las demás.</p>
+        <div class="alert alert-info py-2 small">
+          <i class="bi bi-key"></i> El <strong>código de configuración</strong> aparece en los registros del servidor
+          (en Render: tu servicio → <em>Logs</em>). Así nadie ajeno puede tomar el control del tablero.
+        </div>
+        <div id="msgErrorConfig" class="alert alert-danger d-none py-2" role="alert" aria-live="assertive"></div>
+        <form id="frmConfig" novalidate>
+          <div class="mb-3">
+            <label for="cfgCodigo" class="form-label">Código de configuración</label>
+            <input id="cfgCodigo" class="form-control text-uppercase font-monospace" required maxlength="20" placeholder="XXXX-XXXX-XXXX" autocomplete="off">
+          </div>
+          <div class="mb-3">
+            <label for="cfgNombre" class="form-label">Nombre completo</label>
+            <input id="cfgNombre" class="form-control" required minlength="2" maxlength="120" autocomplete="name">
+          </div>
+          <div class="mb-3">
+            <label for="cfgEmail" class="form-label">Correo electrónico</label>
+            <input id="cfgEmail" type="email" class="form-control" required maxlength="150" autocomplete="username">
+          </div>
+          <div class="mb-3">
+            <label for="cfgClave" class="form-label">Contraseña</label>
+            <input id="cfgClave" type="password" class="form-control" required minlength="10" maxlength="200" autocomplete="new-password" aria-describedby="cfgAyuda">
+            <div id="cfgAyuda" class="form-text">Mínimo 10 caracteres, con letras y números.</div>
+          </div>
+          <div class="mb-4">
+            <label for="cfgClave2" class="form-label">Confirmar contraseña</label>
+            <input id="cfgClave2" type="password" class="form-control" required maxlength="200" autocomplete="new-password">
+          </div>
+          <button type="submit" class="btn btn-primary w-100 btn-lg" id="btnConfig">
+            <span class="spinner-border spinner-border-sm d-none me-1" aria-hidden="true"></span>
+            <span class="txt">Crear cuenta y entrar</span>
+          </button>
+        </form>
+      </div>
     </div>
   </section>
 </main>

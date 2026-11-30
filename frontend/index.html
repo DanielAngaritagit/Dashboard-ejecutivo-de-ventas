@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="es-CO" data-bs-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dashboard Ejecutivo de Ventas y Clientes</title>
+  <meta name="description" content="Dashboard analítico ejecutivo de ventas y clientes — mercado colombiano (COP, UTC-5).">
+  <!-- Aplica el tema antes de pintar para evitar parpadeo -->
+  <script>
+    (function () {
+      var t = localStorage.getItem('dv-tema');
+      if (!t) t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-bs-theme', t);
+    })();
+  </script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="https://cdn.datatables.net/2.1.8/css/dataTables.bootstrap5.min.css">
+  <link rel="stylesheet" href="https://cdn.datatables.net/responsive/3.0.3/css/responsive.bootstrap5.min.css">
+  <link rel="stylesheet" href="css/dashboard.css">
+</head>
+<body>
+<a class="visually-hidden-focusable skip-link" href="#contenido">Saltar al contenido</a>
+
+<!-- ============ BARRA SUPERIOR ============ -->
+<nav class="navbar navbar-expand topbar sticky-top">
+  <div class="container-fluid gap-2">
+    <a class="navbar-brand d-flex align-items-center gap-2 me-auto" href="#">
+      <span class="brand-mark" aria-hidden="true"><i class="bi bi-bar-chart-line-fill"></i></span>
+      <span class="brand-text">
+        <strong>Ventas &amp; Clientes</strong>
+        <small class="d-none d-sm-block">Tablero ejecutivo · Colombia</small>
+      </span>
+    </a>
+
+    <span id="badgeModo" class="badge rounded-pill text-bg-secondary d-none d-md-inline-flex align-items-center gap-1"
+          title="Origen de los datos">
+      <i class="bi bi-hdd-network"></i> <span>Conectando…</span>
+    </span>
+
+    <span class="small text-body-secondary d-none d-lg-inline" aria-live="polite">
+      <i class="bi bi-clock"></i> Actualizado: <span id="lblActualizado">—</span> <abbr title="Hora de Colombia (UTC-5)">COT</abbr>
+    </span>
+
+    <div class="form-check form-switch m-0 d-none d-sm-flex align-items-center gap-1" title="Actualizar cada 5 minutos">
+      <input class="form-check-input" type="checkbox" role="switch" id="chkAuto">
+      <label class="form-check-label small" for="chkAuto">Auto</label>
+    </div>
+
+    <button id="btnRefrescar" class="btn btn-icon" type="button" aria-label="Actualizar datos" title="Actualizar datos">
+      <i class="bi bi-arrow-clockwise"></i>
+    </button>
+    <button id="btnTema" class="btn btn-icon" type="button" aria-label="Cambiar tema claro/oscuro" title="Cambiar tema">
+      <i class="bi bi-moon-stars"></i>
+    </button>
+  </div>
+</nav>
+
+<main id="contenido" class="container-fluid py-3 py-lg-4">
+
+  <!-- ============ FILTROS ============ -->
+  <section class="card panel mb-3 mb-lg-4" aria-labelledby="ttlFiltros">
+    <div class="card-body">
+      <div class="d-flex align-items-center justify-content-between gap-2 flex-wrap">
+        <h2 id="ttlFiltros" class="h6 m-0 d-flex align-items-center gap-2">
+          <i class="bi bi-funnel"></i> Filtros
+          <span id="lblFiltrosActivos" class="badge rounded-pill text-bg-primary d-none">0</span>
+        </h2>
+        <div class="d-flex flex-wrap gap-1" role="group" aria-label="Rangos rápidos">
+          <button class="btn btn-chip" data-preset="30d" type="button">30 días</button>
+          <button class="btn btn-chip" data-preset="trim" type="button">Este trimestre</button>
+          <button class="btn btn-chip" data-preset="anio" type="button">Este año</button>
+          <button class="btn btn-chip active" data-preset="12m" type="button">12 meses</button>
+          <button class="btn btn-chip" data-preset="anioAnt" type="button">Año anterior</button>
+        </div>
+        <button class="btn btn-outline-secondary btn-sm d-lg-none" type="button"
+                data-bs-toggle="collapse" data-bs-target="#frmFiltros" aria-expanded="false"
+                aria-controls="frmFiltros">
+          <i class="bi bi-sliders"></i> Más filtros
+        </button>
+      </div>
+
+      <form id="frmFiltros" class="collapse d-lg-block mt-3" novalidate>
+        <div class="row g-2 g-md-3 align-items-end">
+          <div class="col-6 col-md-4 col-xl-2">
+            <label for="fDesde" class="form-label">Desde</label>
+            <input type="date" id="fDesde" name="desde" class="form-control" required>
+          </div>
+          <div class="col-6 col-md-4 col-xl-2">
+            <label for="fHasta" class="form-label">Hasta</label>
+            <input type="date" id="fHasta" name="hasta" class="form-control" required>
+          </div>
+          <div class="col-12 col-md-4 col-xl-2">
+            <label for="fCategoria" class="form-label">Categoría</label>
+            <select id="fCategoria" name="categoria" class="form-select"><option value="">Todas</option></select>
+          </div>
+          <div class="col-6 col-md-4 col-xl-2">
+            <label for="fDepartamento" class="form-label">Departamento</label>
+            <select id="fDepartamento" name="departamento" class="form-select"><option value="">Todos</option></select>
+          </div>
+          <div class="col-6 col-md-4 col-xl-2">
+            <label for="fCiudad" class="form-label">Ciudad</label>
+            <select id="fCiudad" name="ciudad" class="form-select" disabled><option value="">Todas</option></select>
+          </div>
+          <div class="col-12 col-md-4 col-xl-2">
+            <label for="fSegmento" class="form-label">Segmento de cliente</label>
+            <select id="fSegmento" name="segmento" class="form-select"><option value="">Todos</option></select>
+          </div>
+          <div class="col-12 d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div id="msgFiltros" class="small text-danger" role="alert"></div>
+            <div class="d-flex gap-2 ms-auto">
+              <button type="reset" id="btnLimpiar" class="btn btn-outline-secondary">
+                <i class="bi bi-x-circle"></i> Limpiar
+              </button>
+              <button type="submit" class="btn btn-primary">
+                <i class="bi bi-check2-circle"></i> Aplicar filtros
+              </button>
+            </div>
+          </div>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- ============ KPIs ============ -->
+  <section aria-labelledby="ttlKpis" class="mb-3 mb-lg-4">
+    <h2 id="ttlKpis" class="visually-hidden">Indicadores clave</h2>
+    <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-xxl-6 g-2 g-md-3" id="kpis">
+      <!-- Generado por JS: ver plantilla en dashboard.js → KPI_DEFS -->
+    </div>
+  </section>
+
+  <!-- ============ GRÁFICAS ============ -->
+  <section class="row g-2 g-md-3 mb-3 mb-lg-4" aria-label="Gráficas">
+    <div class="col-12 col-xl-8">
+      <article class="card panel h-100">
+        <header class="card-header panel-header">
+          <div>
+            <h3 class="h6 m-0">Comportamiento de ventas</h3>
+            <p class="small text-body-secondary m-0">Venta neta vs. utilidad bruta (COP, sin IVA)</p>
+          </div>
+          <div class="btn-group btn-group-sm" role="group" aria-label="Granularidad">
+            <input type="radio" class="btn-check" name="gran" id="granMes" value="mes" checked>
+            <label class="btn btn-outline-secondary" for="granMes">Mensual</label>
+            <input type="radio" class="btn-check" name="gran" id="granTrim" value="trimestre">
+            <label class="btn btn-outline-secondary" for="granTrim">Trimestral</label>
+          </div>
+        </header>
+        <div class="card-body"><div class="chart-box chart-box-lg"><canvas id="chTendencia" role="img" aria-label="Gráfico de líneas de ventas por periodo"></canvas></div></div>
+      </article>
+    </div>
+
+    <div class="col-12 col-md-6 col-xl-4">
+      <article class="card panel h-100">
+        <header class="card-header panel-header">
+          <div>
+            <h3 class="h6 m-0">Métodos de pago</h3>
+            <p class="small text-body-secondary m-0">Participación sobre venta con IVA</p>
+          </div>
+        </header>
+        <div class="card-body"><div class="chart-box chart-box-lg"><canvas id="chPagos" role="img" aria-label="Gráfico de dona de métodos de pago"></canvas></div></div>
+      </article>
+    </div>
+
+    <div class="col-12 col-md-6 col-xl-6">
+      <article class="card panel h-100">
+        <header class="card-header panel-header">
+          <div>
+            <h3 class="h6 m-0">Top 5 productos</h3>
+            <p class="small text-body-secondary m-0" id="subTop">Por venta neta (COP)</p>
+          </div>
+          <select id="selTopMetrica" class="form-select form-select-sm w-auto" aria-label="Ordenar top por">
+            <option value="venta">Por ingresos</option>
+            <option value="unidades">Por unidades</option>
+          </select>
+        </header>
+        <div class="card-body"><div class="chart-box"><canvas id="chTop" role="img" aria-label="Gráfico de barras de los 5 productos más vendidos"></canvas></div></div>
+      </article>
+    </div>
+
+    <div class="col-12 col-xl-6">
+      <article class="card panel h-100">
+        <header class="card-header panel-header">
+          <div>
+            <h3 class="h6 m-0">Ventas por departamento</h3>
+            <p class="small text-body-secondary m-0">Venta neta (COP) · clic en una barra para filtrar</p>
+          </div>
+        </header>
+        <div class="card-body"><div class="chart-box chart-box-tall"><canvas id="chRegion" role="img" aria-label="Gráfico de barras de ventas por departamento de Colombia"></canvas></div></div>
+      </article>
+    </div>
+  </section>
+
+  <!-- ============ DETALLE + EXPORTACIÓN ============ -->
+  <section class="card panel" aria-labelledby="ttlDetalle">
+    <header class="card-header panel-header flex-wrap">
+      <div>
+        <h2 id="ttlDetalle" class="h6 m-0">Detalle de ventas</h2>
+        <p class="small text-body-secondary m-0">
+          <i class="bi bi-shield-lock"></i> Clientes seudonimizados (Ley 1581 de 2012)
+          · <span id="lblFilas">0</span> líneas
+        </p>
+      </div>
+      <div class="d-flex gap-2 flex-wrap">
+        <button id="btnExcel" class="btn btn-success btn-sm" type="button">
+          <i class="bi bi-file-earmark-excel"></i> Excel (XLSX)
+        </button>
+        <button id="btnPdf" class="btn btn-danger btn-sm" type="button">
+          <i class="bi bi-file-earmark-pdf"></i> Reporte PDF
+        </button>
+      </div>
+    </header>
+    <div class="card-body">
+      <div id="avisoTope" class="alert alert-warning py-2 small d-none" role="status"></div>
+      <table id="tblDetalle" class="table table-sm table-hover align-middle w-100">
+        <thead>
+          <tr>
+            <th>Pedido</th><th>Fecha (COT)</th><th>Cliente</th><th>Segmento</th>
+            <th>Departamento</th><th>Ciudad</th><th>Categoría</th><th>Producto</th>
+            <th>Pago</th><th class="text-end">Cant.</th><th class="text-end">Subtotal</th>
+            <th class="text-end">IVA</th><th class="text-end">Total</th>
+          </tr>
+        </thead>
+      </table>
+    </div>
+  </section>
+</main>
+
+<footer class="container-fluid pb-4 small text-body-secondary">
+  <hr>
+  <p class="m-0">
+    Cifras en pesos colombianos (COP). Fechas en hora de Colombia (America/Bogota, UTC-5).
+    Los identificadores de cliente se presentan seudonimizados conforme a la Ley 1581 de 2012 y el Decreto 1377 de 2013;
+    los reportes no contienen nombres, documentos, correos ni teléfonos.
+  </p>
+</footer>
+
+<!-- Overlay de carga -->
+<div id="cargando" class="loading-overlay d-none" role="status" aria-live="polite">
+  <div class="spinner-border" aria-hidden="true"></div><span class="ms-2">Cargando datos…</span>
+</div>
+
+<!-- Toasts -->
+<div class="toast-container position-fixed bottom-0 end-0 p-3" id="toasts"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.datatables.net/2.1.8/js/dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/2.1.8/js/dataTables.bootstrap5.min.js"></script>
+<script src="https://cdn.datatables.net/responsive/3.0.3/js/dataTables.responsive.min.js"></script>
+<script src="https://cdn.datatables.net/responsive/3.0.3/js/responsive.bootstrap5.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"></script>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
+
+<script>
+  // apiBase: URL de la API .NET.
+  // permitirDemo: si la API es INALCANZABLE usa datos sintéticos (mock-api.js) con aviso visible.
+  //   Póngalo en false en producción. Los errores HTTP (500, etc.) nunca se reemplazan por datos demo.
+  window.DASHBOARD_CONFIG = { apiBase: 'http://localhost:5080', timeoutMs: 8000, autoRefreshMs: 300000, permitirDemo: true };
+</script>
+<script src="js/formato-co.js"></script>
+<script src="js/mock-api.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/exportacion.js"></script>
+<script src="js/dashboard.js"></script>
+</body>
+</html>

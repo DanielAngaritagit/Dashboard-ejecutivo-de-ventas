@@ -1,9 +1,18 @@
+using System.Security.Claims;
 using System.Text.Json;
 using System.Threading.RateLimiting;
 using DashboardVentas.Api.Data;
+using DashboardVentas.Api.Seguridad;
 using DashboardVentas.Api.Services;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -15,15 +24,62 @@ builder.Services.AddProblemDetails();
 builder.Services.AddSingleton<DbConnectionFactory>();
 builder.Services.AddSingleton<Seudonimizador>();
 builder.Services.AddScoped<DashboardRepository>();
+builder.Services.AddSingleton<UsuarioRepository>();
+builder.Services.AddSingleton<IPasswordHasher<Usuario>, PasswordHasher<Usuario>>();
 
-// Caché de salida: misma combinación de filtros → misma respuesta durante 60 s
-builder.Services.AddOutputCache(o =>
-    o.AddPolicy("Filtros", p => p.Expire(TimeSpan.FromSeconds(60)).SetVaryByQuery("*")));
+// Llaves que cifran la cookie de sesión, guardadas en PostgreSQL (sobreviven a reinicios de Render)
+builder.Services.AddDataProtection().SetApplicationName("dashboard-ventas");
+builder.Services.AddSingleton<IConfigureOptions<KeyManagementOptions>>(sp =>
+    new ConfigureOptions<KeyManagementOptions>(o => o.XmlRepository = new PostgresXmlRepository(sp.GetRequiredService<DbConnectionFactory>())));
 
-// CORS: sólo hace falta si el frontend se sirve desde otro origen (p. ej. Apache local).
-// En Render el frontend lo sirve esta misma API, así que no se necesita.
-var origenes = builder.Configuration.GetSection("Cors:OrigenesPermitidos").Get<string[]>() ?? [];
-builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.WithOrigins(origenes).WithMethods("GET").AllowAnyHeader()));
+// ---------- Autenticación: cookie de sesión ----------
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(o =>
+    {
+        o.Cookie.Name = "dv_sesion";
+        o.Cookie.HttpOnly = true;                                   // inaccesible desde JavaScript
+        o.Cookie.SameSite = SameSiteMode.Strict;                    // mitiga CSRF
+        o.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
+            ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
+        o.ExpireTimeSpan = TimeSpan.FromHours(8);
+        o.SlidingExpiration = true;
+        o.LoginPath = "/login.html";
+        o.Events = new CookieAuthenticationEvents
+        {
+            // Las llamadas a la API reciben 401/403 en JSON; las páginas se redirigen al login.
+            OnRedirectToLogin = ctx =>
+            {
+                if (ctx.Request.Path.StartsWithSegments("/api")) { ctx.Response.StatusCode = 401; return Task.CompletedTask; }
+                ctx.Response.Redirect(ctx.RedirectUri);
+                return Task.CompletedTask;
+            },
+            OnRedirectToAccessDenied = ctx => { ctx.Response.StatusCode = 403; return Task.CompletedTask; },
+            // Cada 5 minutos se comprueba que el usuario siga activo (desactivarlo cierra su sesión).
+            OnValidatePrincipal = async ctx =>
+            {
+                if (DateTimeOffset.TryParse(ctx.Properties.GetString("validado"), out var t) &&
+                    DateTimeOffset.UtcNow - t < TimeSpan.FromMinutes(5))
+                {
+                    return;
+                }
+                var repo = ctx.HttpContext.RequestServices.GetRequiredService<UsuarioRepository>();
+                var id = int.TryParse(ctx.Principal?.FindFirstValue(ClaimTypes.NameIdentifier), out var n) ? n : 0;
+                var u = id > 0 ? await repo.PorIdAsync(id) : null;
+                if (u is null || !u.Activo)
+                {
+                    ctx.RejectPrincipal();
+                    await ctx.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+                    return;
+                }
+                ctx.Properties.SetString("validado", DateTimeOffset.UtcNow.ToString("O"));
+                ctx.ShouldRenew = true;
+            },
+        };
+    });
+
+// Todo exige sesión salvo lo marcado como [AllowAnonymous] y los archivos de frontend/publico.
+builder.Services.AddAuthorizationBuilder()
+    .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 
 // Render (y casi cualquier PaaS) termina HTTPS en su proxy y reenvía por HTTP con X-Forwarded-*.
 builder.Services.Configure<ForwardedHeadersOptions>(o =>
@@ -33,7 +89,7 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
     o.KnownProxies.Clear();
 });
 
-// Límite de peticiones por IP real del cliente (protege la base de datos de abusos)
+// Límites de peticiones por IP real del cliente
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -42,6 +98,10 @@ builder.Services.AddRateLimiter(o =>
             ? RateLimitPartition.GetFixedWindowLimiter(ctx.Connection.RemoteIpAddress?.ToString() ?? "anon",
                 _ => new FixedWindowRateLimiterOptions { PermitLimit = 120, Window = TimeSpan.FromMinutes(1) })
             : RateLimitPartition.GetNoLimiter("estaticos"));
+    // Inicio de sesión: 10 intentos por minuto por IP (fuerza bruta)
+    o.AddPolicy("login", ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.Connection.RemoteIpAddress?.ToString() ?? "anon",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
 });
 
 var app = builder.Build();
@@ -73,21 +133,30 @@ if (!Directory.Exists(webRoot))
 {
     webRoot = Path.GetFullPath(Path.Combine(app.Environment.ContentRootPath, "..", "..", "frontend"));
 }
-if (Directory.Exists(webRoot))
-{
-    var fp = new PhysicalFileProvider(webRoot);
-    app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = fp });
-    app.UseStaticFiles(new StaticFileOptions { FileProvider = fp });
-}
+var archivosTablero = new PhysicalFileProvider(webRoot);
+var archivosPublicos = new PhysicalFileProvider(Path.Combine(webRoot, "publico"));
 
-app.UseCors();
+app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = archivosTablero });
+// 1) Públicos (sin sesión): pantalla de login y sus recursos, p. ej. /login.html
+app.UseStaticFiles(new StaticFileOptions { FileProvider = archivosPublicos });
+
 app.UseRateLimiter();
-app.UseOutputCache();
+app.UseAuthentication();
+app.UseAuthorization();
+
+// 2) Protegidos (con sesión): el tablero. Al ir después de UseAuthorization, la política
+//    por defecto también se aplica a estos archivos: sin sesión → redirección a /login.html.
+app.UseStaticFiles(new StaticFileOptions
+{
+    FileProvider = archivosTablero,
+    OnPrepareResponse = c => c.Context.Response.Headers.CacheControl = "no-cache",
+});
 
 app.MapControllers();
-app.MapGet("/salud", () => Results.Ok(new { estado = "ok", horaColombia = ZonaHorariaColombia.Ahora() }));
+app.MapGet("/salud", () => Results.Ok(new { estado = "ok", horaColombia = ZonaHorariaColombia.Ahora() }))
+   .AllowAnonymous();
 
-// Crea las tablas (y datos demo) si la base está vacía — ver InicializadorBaseDatos
+// Esquema, datos demo (si la base está vacía), tablas de seguridad y cuentas iniciales
 await InicializadorBaseDatos.EjecutarAsync(app.Services);
 
 app.Run();

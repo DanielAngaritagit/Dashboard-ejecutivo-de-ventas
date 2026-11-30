@@ -28,6 +28,7 @@
     { k: 'total',        t: 'Total (COP)', num: '"$" #,##0' },
   ];
   const SEUD_RE = /^CLI-[0-9A-F]{8,}$/;
+  const AVISO_DEMO = 'Versión de demostración: los datos son representativos y se usan para la muestra de funcionalidad; no corresponden a una empresa real.';
   const AVISO_LEGAL =
     'Información de clientes seudonimizada conforme a la Ley 1581 de 2012 y el Decreto 1377 de 2013 (compilado en el Decreto 1074 de 2015). ' +
     'No contiene nombres, documentos de identidad, correos ni teléfonos. Uso interno exclusivo para análisis comercial; prohibida su re-identificación.';
@@ -68,7 +69,7 @@
   }
 
   // ===================== EXCEL =====================
-  async function excel({ filtros, resumen, detalle }) {
+  async function excel({ filtros, resumen, detalle, modoDemostracion }) {
     const filas = await sanear(detalle.filas);
     const wb = XLSX.utils.book_new();
     wb.Props = { Title: 'Reporte de ventas', Subject: 'Datos seudonimizados – Ley 1581', Author: 'Dashboard Ejecutivo', CreatedDate: new Date() };
@@ -78,6 +79,7 @@
     const aoaRes = [
       ['Reporte consolidado de ventas'],
       [`Generado: ${limpio(F.fechaHora(new Date()))} (hora de Colombia, UTC-5)`],
+      ...(modoDemostracion ? [[AVISO_DEMO]] : []),
       [],
       ...describirFiltros(filtros),
       [],
@@ -132,6 +134,7 @@
     const wsMeta = XLSX.utils.aoa_to_sheet([
       ['Aviso de protección de datos'],
       [AVISO_LEGAL],
+      ...(modoDemostracion ? [[], ['Datos de demostración'], [AVISO_DEMO]] : []),
       [],
       ['Moneda', 'Peso colombiano (COP)'],
       ['Zona horaria', 'America/Bogota (UTC-5)'],
@@ -146,7 +149,7 @@
   }
 
   // ===================== PDF =====================
-  async function pdf({ filtros, resumen, imagenes }) {
+  async function pdf({ filtros, resumen, imagenes, modoDemostracion }) {
     const { jsPDF } = global.jspdf;
     const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
     const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 12;
@@ -163,6 +166,12 @@
     // Filtros
     doc.setTextColor(...GRIS); doc.setFontSize(8.5);
     doc.text(limpio(describirFiltros(filtros).slice(1).map(([a, b]) => `${a}: ${b}`).join('   |   ')), M, 29);
+    if (modoDemostracion) {
+      // Franja de aviso en la esquina superior derecha del encabezado
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(255, 197, 107);
+      doc.text('DATOS REPRESENTATIVOS · DEMOSTRACIÓN', W - M, 10, { align: 'right' });
+      doc.setFont('helvetica', 'normal');
+    }
 
     // KPIs (6 tarjetas)
     const kp = [
@@ -207,7 +216,8 @@
     for (let i = 1; i <= n; i++) {
       doc.setPage(i);
       doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(...GRIS);
-      doc.text(doc.splitTextToSize(AVISO_LEGAL + ' Cifras en COP. Hora de Colombia (UTC-5).', W - 2 * M - 25), M, H - 8);
+      const pie = (modoDemostracion ? AVISO_DEMO + ' ' : '') + AVISO_LEGAL + ' Cifras en COP. Hora de Colombia (UTC-5).';
+      doc.text(doc.splitTextToSize(pie, W - 2 * M - 25), M, H - 10);
       doc.text(`Página ${i} de ${n}`, W - M, H - 5, { align: 'right' });
     }
     doc.save(`reporte_ventas_${F.sello()}.pdf`);

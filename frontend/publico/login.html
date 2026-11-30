@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="es-CO" data-bs-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Iniciar sesión · Ventas &amp; Clientes</title>
+  <meta name="robots" content="noindex">
+  <script>
+    (function () {
+      var t = localStorage.getItem('dv-tema');
+      if (!t) t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-bs-theme', t);
+    })();
+  </script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="login.css">
+</head>
+<body>
+<main class="login-layout">
+  <!-- Panel de marca (oculto en móvil) -->
+  <section class="login-brand" aria-hidden="true">
+    <div class="brand-row">
+      <span class="brand-mark"><i class="bi bi-bar-chart-line-fill"></i></span>
+      <span><strong>Ventas &amp; Clientes</strong><small>Tablero ejecutivo · Colombia</small></span>
+    </div>
+    <div>
+      <h2>Decisiones con datos, en una sola pantalla.</h2>
+      <ul class="beneficios">
+        <li><i class="bi bi-speedometer2"></i> KPIs de venta, margen, churn y ticket promedio</li>
+        <li><i class="bi bi-graph-up"></i> Tendencias, top de productos y ventas por departamento</li>
+        <li><i class="bi bi-file-earmark-spreadsheet"></i> Reportes en Excel y PDF listos para la junta</li>
+        <li><i class="bi bi-shield-lock"></i> Clientes seudonimizados (Ley 1581 de 2012)</li>
+      </ul>
+    </div>
+    <p class="small opacity-75 m-0">Cifras en COP · Hora de Colombia (UTC-5)</p>
+  </section>
+
+  <!-- Formulario -->
+  <section class="login-form-wrap">
+    <div class="login-card">
+      <div class="d-flex align-items-center justify-content-between mb-4">
+        <div class="brand-row brand-row-mobile">
+          <span class="brand-mark"><i class="bi bi-bar-chart-line-fill"></i></span>
+          <span><strong>Ventas &amp; Clientes</strong></span>
+        </div>
+        <button id="btnTema" class="btn btn-icon ms-auto" type="button" aria-label="Cambiar tema claro/oscuro" title="Cambiar tema">
+          <i class="bi bi-moon-stars"></i>
+        </button>
+      </div>
+
+      <h1 class="h3 mb-1">Iniciar sesión</h1>
+      <p class="text-body-secondary mb-4">Ingresa con tu correo corporativo.</p>
+
+      <div id="avisoDemo" class="aviso-demo d-none" role="note">
+        <i class="bi bi-info-circle"></i>
+        <div>
+          <strong>Versión de demostración.</strong>
+          Los datos son representativos y se usan para mostrar la funcionalidad; no corresponden a una empresa real.
+        </div>
+      </div>
+
+      <div id="credencialesDemo" class="cred-demo d-none">
+        <div>
+          <span class="small text-body-secondary d-block">Acceso de prueba</span>
+          <code id="demoEmail"></code> · <code id="demoPass"></code>
+        </div>
+        <button id="btnUsarDemo" type="button" class="btn btn-sm btn-outline-primary">Usar</button>
+      </div>
+
+      <div id="msgError" class="alert alert-danger d-none py-2" role="alert" aria-live="assertive"></div>
+
+      <form id="frmLogin" novalidate>
+        <div class="mb-3">
+          <label for="email" class="form-label">Correo electrónico</label>
+          <div class="input-group">
+            <span class="input-group-text"><i class="bi bi-envelope"></i></span>
+            <input type="email" id="email" name="email" class="form-control" autocomplete="username" required maxlength="150" autofocus>
+          </div>
+        </div>
+        <div class="mb-3">
+          <label for="password" class="form-label">Contraseña</label>
+          <div class="input-group">
+            <span class="input-group-text"><i class="bi bi-lock"></i></span>
+            <input type="password" id="password" name="password" class="form-control" autocomplete="current-password" required maxlength="200">
+            <button class="btn btn-outline-secondary" type="button" id="btnVer" aria-label="Mostrar contraseña" aria-pressed="false">
+              <i class="bi bi-eye"></i>
+            </button>
+          </div>
+          <div id="avisoMayus" class="form-text text-warning-emphasis d-none"><i class="bi bi-capslock"></i> Bloq Mayús está activado</div>
+        </div>
+        <div class="form-check mb-4">
+          <input class="form-check-input" type="checkbox" id="recordar" name="recordar">
+          <label class="form-check-label" for="recordar">Mantener la sesión iniciada (7 días)</label>
+        </div>
+        <button type="submit" class="btn btn-primary w-100 btn-lg" id="btnEntrar">
+          <span class="spinner-border spinner-border-sm d-none me-1" aria-hidden="true"></span>
+          <span class="txt">Ingresar</span>
+        </button>
+      </form>
+
+      <p class="small text-body-secondary mt-4 mb-0">
+        ¿Olvidaste tu contraseña? Solicítala al administrador del tablero.
+      </p>
+    </div>
+  </section>
+</main>
+<script src="login.js" defer></script>
+</body>
+</html>

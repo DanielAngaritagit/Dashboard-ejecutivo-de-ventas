@@ -1,0 +1,61 @@
+/* Pantalla de inicio de sesión — misma paleta del tablero (azul corporativo + acento ámbar). */
+:root, [data-bs-theme="light"] {
+  --dv-bg: #f3f5f9; --dv-surface: #ffffff; --dv-border: #e2e6ee; --dv-text: #191919; --dv-text-2: #5c6370;
+  --dv-primary: #1b4f9c; --dv-primary-soft: #e5eefb; --dv-accent: #b26b00;
+  --bs-primary: var(--dv-primary); --bs-primary-rgb: 27, 79, 156; --bs-body-bg: var(--dv-bg); --bs-body-color: var(--dv-text);
+}
+[data-bs-theme="dark"] {
+  --dv-bg: #0f1013; --dv-surface: #191919; --dv-border: #2e3036; --dv-text: #efefef; --dv-text-2: #a3a7ae;
+  --dv-primary: #6aa6f5; --dv-primary-soft: #1a2a42; --dv-accent: #f2b544;
+  --bs-primary: var(--dv-primary); --bs-primary-rgb: 106, 166, 245; --bs-body-bg: var(--dv-bg); --bs-body-color: var(--dv-text);
+}
+body { font-family: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; background: var(--dv-bg); color: var(--dv-text); margin: 0; }
+
+.login-layout { min-height: 100vh; min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); }
+
+/* Panel de marca */
+.login-brand {
+  display: flex; flex-direction: column; justify-content: space-between; gap: 2rem;
+  padding: clamp(2rem, 5vw, 4rem); color: #fff;
+  background: radial-gradient(900px 420px at 0% 0%, #2a6cc4 0%, transparent 60%), linear-gradient(155deg, #0d2c5c, #1b4f9c);
+}
+.login-brand h2 { font-size: clamp(1.6rem, 1.1rem + 1.6vw, 2.4rem); font-weight: 700; line-height: 1.2; max-width: 26rem; margin-bottom: 1.5rem; }
+.beneficios { list-style: none; padding: 0; margin: 0; display: grid; gap: .85rem; max-width: 28rem; }
+.beneficios li { display: flex; gap: .75rem; align-items: flex-start; color: #dbe7f7; }
+.beneficios i { font-size: 1.15rem; color: #ffc36b; flex: none; margin-top: .05rem; }
+
+.brand-row { display: flex; align-items: center; gap: .65rem; line-height: 1.15; }
+.brand-row small { display: block; font-size: .8rem; opacity: .8; }
+.brand-mark { display: inline-grid; place-items: center; width: 2.4rem; height: 2.4rem; border-radius: .65rem; background: #fff; color: #1b4f9c; font-size: 1.15rem; }
+.brand-row-mobile { display: none; }
+.brand-row-mobile .brand-mark { background: var(--dv-primary); color: #fff; }
+[data-bs-theme="dark"] .brand-row-mobile .brand-mark { color: #0f1013; }
+
+/* Formulario */
+.login-form-wrap { display: grid; place-items: center; padding: clamp(1.25rem, 4vw, 3rem); }
+.login-card { width: 100%; max-width: 26rem; }
+.form-label { font-weight: 600; font-size: .9rem; }
+.form-control, .input-group-text { background-color: var(--dv-surface); border-color: var(--dv-border); }
+.form-control { min-height: 2.9rem; }
+.form-control:focus { border-color: var(--dv-primary); box-shadow: 0 0 0 .2rem color-mix(in srgb, var(--dv-primary) 25%, transparent); }
+.btn-primary { --bs-btn-bg: var(--dv-primary); --bs-btn-border-color: var(--dv-primary);
+  --bs-btn-hover-bg: color-mix(in srgb, var(--dv-primary) 85%, #000); --bs-btn-hover-border-color: color-mix(in srgb, var(--dv-primary) 85%, #000);
+  --bs-btn-disabled-bg: var(--dv-primary); --bs-btn-disabled-border-color: var(--dv-primary); }
+[data-bs-theme="dark"] .btn-primary { --bs-btn-color: #0f1013; --bs-btn-hover-color: #0f1013; --bs-btn-disabled-color: #0f1013; }
+.btn-outline-primary { --bs-btn-color: var(--dv-primary); --bs-btn-border-color: var(--dv-primary); --bs-btn-hover-bg: var(--dv-primary); --bs-btn-hover-border-color: var(--dv-primary); }
+.btn-icon { width: 2.5rem; height: 2.5rem; border-radius: .6rem; display: inline-grid; place-items: center; color: var(--dv-text-2); border: 1px solid var(--dv-border); }
+.btn-icon:hover { color: var(--dv-primary); background: var(--dv-primary-soft); }
+
+.aviso-demo { display: flex; gap: .65rem; padding: .75rem .9rem; margin-bottom: 1rem; border-radius: .6rem; font-size: .88rem;
+  background: color-mix(in srgb, var(--dv-accent) 12%, transparent); border: 1px solid color-mix(in srgb, var(--dv-accent) 40%, transparent); }
+.aviso-demo i { color: var(--dv-accent); font-size: 1.1rem; }
+.cred-demo { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .7rem .9rem; margin-bottom: 1rem;
+  border: 1px dashed var(--dv-border); border-radius: .6rem; background: var(--dv-surface); flex-wrap: wrap; }
+.cred-demo code { color: var(--dv-text); font-size: .85rem; overflow-wrap: anywhere; }
+
+@media (max-width: 860px) {
+  .login-layout { grid-template-columns: 1fr; }
+  .login-brand { display: none; }
+  .brand-row-mobile { display: flex; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

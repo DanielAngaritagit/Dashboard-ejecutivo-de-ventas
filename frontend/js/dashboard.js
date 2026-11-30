@@ -23,6 +23,7 @@
           const to = setTimeout(() => ctrl.abort(), CFG.timeoutMs);
           const r = await fetch(url, { signal: ctrl.signal, headers: { Accept: 'application/json' } });
           clearTimeout(to);
+          if (r.status === 401) { irAlLogin(); throw Object.assign(new Error('Sesión expirada'), { http: true, sesion: true }); }
           if (r.status === 400) { const p = await r.json().catch(() => ({})); throw Object.assign(new Error(p.detail || p.title || 'Solicitud inválida'), { validacion: true }); }
           if (!r.ok) throw Object.assign(new Error(`La API respondió con error (HTTP ${r.status}).`), { http: true });
           this.setModo('api');
@@ -46,6 +47,42 @@
       else b.addClass('text-bg-warning').find('span').text('Datos de demostración');
     },
   };
+
+  // ------------------------------------------------------------------ Sesión
+  let modoDemostracion = true;
+
+  function irAlLogin() {
+    location.replace('/login.html?ReturnUrl=' + encodeURIComponent(location.pathname + location.search));
+  }
+
+  /** Verifica la sesión (401 → login), pinta el menú de usuario y el aviso de datos representativos. */
+  async function iniciarSesionUI() {
+    if (!CFG.requiereSesion) { mostrarAvisoDemo(true); return true; }
+    const [yo, conf] = await Promise.all([
+      fetch('/api/auth/yo', { headers: { Accept: 'application/json' } }),
+      fetch('/api/auth/config', { headers: { Accept: 'application/json' } }).then(r => (r.ok ? r.json() : {})).catch(() => ({})),
+    ]);
+    if (yo.status === 401) { irAlLogin(); return false; }
+    const u = await yo.json();
+    const iniciales = u.nombre.split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0].toUpperCase()).join('') || '?';
+    $('#lblIniciales').text(iniciales);
+    $('#lblNombre, #lblNombreMenu').text(u.nombre);
+    $('#lblEmail').text(u.email);
+    $('#lblRol').text(u.rol);
+    $('#menuUsuario').removeClass('d-none');
+    mostrarAvisoDemo(conf.modoDemostracion !== false);
+    return true;
+  }
+
+  function mostrarAvisoDemo(on) {
+    modoDemostracion = on;
+    $('#bannerDemo, #pieDemo').toggleClass('d-none', !on);
+  }
+
+  async function cerrarSesion() {
+    try { await fetch('/api/auth/logout', { method: 'POST' }); } catch { /* se redirige igual */ }
+    location.replace('/login.html');
+  }
 
   // ------------------------------------------------------------------ KPIs
   const KPI_DEFS = [
@@ -221,7 +258,7 @@
       $('#lblActualizado').text(F.fechaHora(resumen.generadoEn || new Date()));
       $('#subTop').text(f.topMetrica === 'unidades' ? 'Por unidades vendidas' : 'Por venta neta (COP)');
     } catch (e) {
-      if (mio !== seq) return;
+      if (mio !== seq || e.sesion) return;
       console.error(e);
       toast(e.validacion || e.http ? e.message : 'No fue posible conectar con la API de datos. Intente de nuevo.', 'danger');
     } finally {
@@ -244,14 +281,14 @@
       if (tipo === 'excel') {
         let detalle = ultimo.detalle;
         if (detalle.truncado) detalle = await Api.get('/api/dashboard/detalle', { ...ultimo.filtros, max: MAX_EXPORT });
-        await Exportacion.excel({ ...ultimo, detalle });
+        await Exportacion.excel({ ...ultimo, detalle, modoDemostracion });
       } else {
         // El PDF siempre se genera con la paleta clara (legible impreso)
         const oscuro = document.documentElement.getAttribute('data-bs-theme') === 'dark';
         if (oscuro) { setTema('light', false); await new Promise(r => setTimeout(r, 450)); }
         const imagenes = Graficas.imagenes();
         if (oscuro) setTema('dark', false);
-        await Exportacion.pdf({ ...ultimo, imagenes });
+        await Exportacion.pdf({ ...ultimo, imagenes, modoDemostracion });
       }
       toast(`Reporte ${tipo === 'excel' ? 'Excel' : 'PDF'} generado (datos seudonimizados).`, 'success');
     } catch (e) {
@@ -291,6 +328,9 @@
 
   // ------------------------------------------------------------------ Init
   async function init() {
+    try { if (!(await iniciarSesionUI())) return; }
+    catch (e) { console.error(e); toast('No fue posible verificar la sesión. Recarga la página.', 'danger'); return; }
+    $('#btnSalir').on('click', cerrarSesion);
     pintarKpisEsqueleto();
     Graficas.crear();
     setTema(document.documentElement.getAttribute('data-bs-theme'), false);

@@ -53,8 +53,29 @@
     <button id="btnTema" class="btn btn-icon" type="button" aria-label="Cambiar tema claro/oscuro" title="Cambiar tema">
       <i class="bi bi-moon-stars"></i>
     </button>
+
+    <div class="dropdown d-none" id="menuUsuario">
+      <button class="btn btn-usuario dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Menú de usuario">
+        <span class="avatar" id="lblIniciales" aria-hidden="true">?</span>
+        <span class="d-none d-md-inline" id="lblNombre"></span>
+      </button>
+      <ul class="dropdown-menu dropdown-menu-end shadow">
+        <li class="px-3 py-2">
+          <strong class="d-block" id="lblNombreMenu"></strong>
+          <span class="small text-body-secondary d-block" id="lblEmail"></span>
+          <span class="badge rounded-pill text-bg-light border mt-1" id="lblRol"></span>
+        </li>
+        <li><hr class="dropdown-divider"></li>
+        <li><button class="dropdown-item" id="btnSalir" type="button"><i class="bi bi-box-arrow-right me-1"></i> Cerrar sesión</button></li>
+      </ul>
+    </div>
   </div>
 </nav>
+
+<div id="bannerDemo" class="banner-demo d-none" role="note">
+  <i class="bi bi-info-circle" aria-hidden="true"></i>
+  <span><strong>Versión de demostración:</strong> los datos son representativos y se usan para mostrar la funcionalidad; no corresponden a una empresa real.</span>
+</div>
 
 <main id="contenido" class="container-fluid py-3 py-lg-4">
 
@@ -233,6 +254,9 @@
     Los identificadores de cliente se presentan seudonimizados conforme a la Ley 1581 de 2012 y el Decreto 1377 de 2013;
     los reportes no contienen nombres, documentos, correos ni teléfonos.
   </p>
+  <p class="m-0 mt-2 d-none" id="pieDemo">
+    <i class="bi bi-info-circle"></i> Los datos son representativos y se usan para la muestra de funcionalidad.
+  </p>
 </footer>
 
 <!-- Overlay de carga -->
@@ -258,13 +282,15 @@
   // apiBase: URL de la API .NET.
   // permitirDemo: si la API es INALCANZABLE usa datos sintéticos (mock-api.js) con aviso visible.
   //   Los errores HTTP (500, etc.) nunca se reemplazan por datos demo.
-  // - Servido por Apache local (http://localhost/...): API en el puerto 5080, con respaldo demo.
-  // - Servido por la propia API (Render u otro): mismo origen y SIN datos demo.
+  // - Servido por la propia API (Render u otro): mismo origen, exige sesión y NUNCA usa datos del navegador.
+  // - Abierto desde Apache local: vista previa sin API ni login, con datos generados en el navegador.
   (function () {
+    // Abierto desde Apache local (sin API ni login): sólo datos sintéticos del navegador (mock-api.js).
     var apacheLocal = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && (location.port === '' || location.port === '80');
     window.DASHBOARD_CONFIG = {
-      apiBase: apacheLocal ? 'http://localhost:5080' : location.origin,
+      apiBase: apacheLocal ? null : location.origin,
       permitirDemo: apacheLocal,
+      requiereSesion: !apacheLocal,
       timeoutMs: 20000,          // Render gratis puede tardar en "despertar"
       autoRefreshMs: 300000,
     };

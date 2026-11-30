@@ -223,3 +223,27 @@ main.cargando .panel { opacity: .65; transition: opacity .2s; }
   .topbar, #frmFiltros, .btn, .toast-container, .loading-overlay { display: none !important; }
   .panel { box-shadow: none; break-inside: avoid; }
 }
+
+/* ---------- Sesión de usuario ---------- */
+.btn-usuario {
+  display: inline-flex; align-items: center; gap: .5rem; height: 2.5rem; padding: 0 .6rem 0 .3rem;
+  border: 1px solid var(--dv-border); border-radius: 999px; color: var(--dv-text); font-size: .9rem; font-weight: 600;
+}
+.btn-usuario:hover, .btn-usuario[aria-expanded="true"] { background: var(--dv-primary-soft); color: var(--dv-primary); }
+.btn-usuario .avatar {
+  width: 1.95rem; height: 1.95rem; border-radius: 50%; display: inline-grid; place-items: center;
+  background: var(--dv-primary); color: #fff; font-size: .75rem; font-weight: 700; letter-spacing: .02em;
+}
+[data-bs-theme="dark"] .btn-usuario .avatar { color: #0f1013; }
+#lblNombre { max-width: 12rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dropdown-menu { --bs-dropdown-bg: var(--dv-surface); --bs-dropdown-border-color: var(--dv-border); min-width: 15rem; }
+
+/* ---------- Aviso de datos representativos ---------- */
+.banner-demo {
+  display: flex; align-items: center; justify-content: center; gap: .5rem; text-align: center;
+  padding: .45rem 1rem; font-size: .85rem;
+  background: color-mix(in srgb, var(--dv-accent) 12%, var(--dv-surface));
+  border-bottom: 1px solid color-mix(in srgb, var(--dv-accent) 35%, transparent);
+  color: var(--dv-text);
+}
+.banner-demo i { color: var(--dv-accent); }

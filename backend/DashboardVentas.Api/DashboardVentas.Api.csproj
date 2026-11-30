@@ -13,10 +13,12 @@
   <ItemGroup>
     <EmbeddedResource Include="../../database/01_esquema.sql" LogicalName="sql.01_esquema.sql" />
     <EmbeddedResource Include="../../database/02_datos_demo.sql" LogicalName="sql.02_datos_demo.sql" />
+    <EmbeddedResource Include="../../database/04_seguridad.sql" LogicalName="sql.04_seguridad.sql" />
   </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Dapper" Version="2.1.66" />
+    <PackageReference Include="Microsoft.Extensions.Identity.Core" Version="11.0.0" />
     <PackageReference Include="Npgsql" Version="11.0.0" />
   </ItemGroup>
 

@@ -9,10 +9,15 @@
     <UserSecretsId>dashboard-ventas-co</UserSecretsId>
   </PropertyGroup>
 
+  <!-- Scripts SQL embebidos: la API crea el esquema sola en una base vacía (Neon) -->
+  <ItemGroup>
+    <EmbeddedResource Include="../../database/01_esquema.sql" LogicalName="sql.01_esquema.sql" />
+    <EmbeddedResource Include="../../database/02_datos_demo.sql" LogicalName="sql.02_datos_demo.sql" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Dapper" Version="2.1.66" />
-    <PackageReference Include="Microsoft.Data.SqlClient" Version="6.1.2" />
-    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="11.0.0" />
+    <PackageReference Include="Npgsql" Version="11.0.0" />
   </ItemGroup>
 
 </Project>

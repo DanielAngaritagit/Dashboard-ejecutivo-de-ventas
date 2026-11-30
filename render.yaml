@@ -1,0 +1,19 @@
+# Blueprint de Render (opcional): New → Blueprint → elegir este repositorio.
+# También se puede crear el Web Service a mano; ver README → "Desplegar en Render + Neon".
+services:
+  - type: web
+    name: dashboard-ventas
+    runtime: docker
+    plan: free
+    region: virginia       # misma zona que Neon "AWS US East 1 (N. Virginia)": menos latencia por consulta
+    healthCheckPath: /salud
+    autoDeploy: true
+    envVars:
+      - key: ConnectionStrings__DashboardVentas
+        sync: false            # se pega a mano: la cadena de conexión de Neon
+      - key: Seudonimizacion__ClaveHmac
+        generateValue: true    # Render genera una clave aleatoria segura
+      - key: BaseDatos__InicializarSiVacia
+        value: "true"
+      - key: BaseDatos__CargarDatosDemo
+        value: "true"

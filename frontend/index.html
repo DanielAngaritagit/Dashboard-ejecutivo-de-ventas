@@ -257,8 +257,18 @@
 <script>
   // apiBase: URL de la API .NET.
   // permitirDemo: si la API es INALCANZABLE usa datos sintéticos (mock-api.js) con aviso visible.
-  //   Póngalo en false en producción. Los errores HTTP (500, etc.) nunca se reemplazan por datos demo.
-  window.DASHBOARD_CONFIG = { apiBase: 'http://localhost:5080', timeoutMs: 8000, autoRefreshMs: 300000, permitirDemo: true };
+  //   Los errores HTTP (500, etc.) nunca se reemplazan por datos demo.
+  // - Servido por Apache local (http://localhost/...): API en el puerto 5080, con respaldo demo.
+  // - Servido por la propia API (Render u otro): mismo origen y SIN datos demo.
+  (function () {
+    var apacheLocal = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && (location.port === '' || location.port === '80');
+    window.DASHBOARD_CONFIG = {
+      apiBase: apacheLocal ? 'http://localhost:5080' : location.origin,
+      permitirDemo: apacheLocal,
+      timeoutMs: 20000,          // Render gratis puede tardar en "despertar"
+      autoRefreshMs: 300000,
+    };
+  })();
 </script>
 <script src="js/formato-co.js"></script>
 <script src="js/mock-api.js"></script>

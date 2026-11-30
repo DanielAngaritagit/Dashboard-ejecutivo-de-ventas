@@ -1,147 +1,120 @@
 /* =====================================================================
-   Dashboard Ejecutivo de Ventas — Esquema SQL Server (2019+ / Azure SQL)
-   - Fechas almacenadas en UTC (FechaUtc) + columna calculada en hora Colombia
-     (UTC-5 fijo: Colombia no tiene horario de verano) → indexable y determinista.
-   - Los datos personales del cliente (PII) viven en un esquema separado [pii]
-     al que la API NO tiene acceso. La API sólo lee la vista ventas.vw_LineaVenta,
-     que no expone nombre, documento, correo ni teléfono (Ley 1581 de 2012).
+   Dashboard Ejecutivo de Ventas — Esquema PostgreSQL 15+ (probado para Neon)
+   - Fechas en UTC (fecha_utc) + columna GENERADA en hora de Colombia
+     (UTC-5 fijo: Colombia no tiene horario de verano) → indexable.
+   - Los datos personales (PII) viven en el esquema "pii". La API sólo
+     necesita leer la vista ventas.vw_linea_venta, que no expone nombre,
+     documento, correo ni teléfono (Ley 1581 de 2012).
+   - La API ejecuta este script sola al arrancar si la base está vacía
+     (BaseDatos__InicializarSiVacia=true). También se puede correr a mano:
+       psql "<cadena de Neon>" -f database/01_esquema.sql
    ===================================================================== */
-SET NOCOUNT ON;
-GO
-IF DB_ID('DashboardVentas') IS NULL CREATE DATABASE DashboardVentas COLLATE Modern_Spanish_CI_AS;
-GO
-USE DashboardVentas;
-GO
-IF SCHEMA_ID('ventas') IS NULL EXEC('CREATE SCHEMA ventas');
-IF SCHEMA_ID('pii')    IS NULL EXEC('CREATE SCHEMA pii');
-GO
+
+CREATE SCHEMA IF NOT EXISTS ventas;
+CREATE SCHEMA IF NOT EXISTS pii;
 
 /* ---------- Dimensiones ---------- */
-CREATE TABLE ventas.Ciudad (
-    CiudadId      INT IDENTITY PRIMARY KEY,
-    CodigoDane    CHAR(5)       NOT NULL UNIQUE,      -- DIVIPOLA
-    Nombre        NVARCHAR(80)  NOT NULL,
-    Departamento  NVARCHAR(80)  NOT NULL
+CREATE TABLE IF NOT EXISTS ventas.ciudad (
+    ciudad_id     integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    codigo_dane   char(5)      NOT NULL UNIQUE,          -- DIVIPOLA
+    nombre        varchar(80)  NOT NULL,
+    departamento  varchar(80)  NOT NULL
 );
 
-CREATE TABLE ventas.Categoria (
-    CategoriaId   INT IDENTITY PRIMARY KEY,
-    Nombre        NVARCHAR(80)  NOT NULL UNIQUE
+CREATE TABLE IF NOT EXISTS ventas.categoria (
+    categoria_id  integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    nombre        varchar(80) NOT NULL UNIQUE
 );
 
-CREATE TABLE ventas.Producto (
-    ProductoId    INT IDENTITY PRIMARY KEY,
-    Sku           VARCHAR(30)   NOT NULL UNIQUE,
-    Nombre        NVARCHAR(120) NOT NULL,
-    CategoriaId   INT           NOT NULL REFERENCES ventas.Categoria(CategoriaId),
-    PrecioLista   DECIMAL(18,2) NOT NULL,             -- COP sin IVA
-    CostoUnitario DECIMAL(18,2) NOT NULL,
-    TasaIva       DECIMAL(5,4)  NOT NULL CONSTRAINT CK_Producto_Iva CHECK (TasaIva IN (0, 0.05, 0.19))
+CREATE TABLE IF NOT EXISTS ventas.producto (
+    producto_id    integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    sku            varchar(30)   NOT NULL UNIQUE,
+    nombre         varchar(120)  NOT NULL,
+    categoria_id   integer       NOT NULL REFERENCES ventas.categoria (categoria_id),
+    precio_lista   numeric(18,2) NOT NULL,              -- COP sin IVA
+    costo_unitario numeric(18,2) NOT NULL,
+    tasa_iva       numeric(5,4)  NOT NULL CHECK (tasa_iva IN (0, 0.05, 0.19))
 );
 
-CREATE TABLE ventas.MetodoPago (
-    MetodoPagoId  TINYINT PRIMARY KEY,
-    Nombre        NVARCHAR(30) NOT NULL UNIQUE        -- Efectivo, PSE, Tarjeta, Transferencia
+CREATE TABLE IF NOT EXISTS ventas.metodo_pago (
+    metodo_pago_id smallint PRIMARY KEY,
+    nombre         varchar(30) NOT NULL UNIQUE          -- Efectivo, PSE, Tarjeta, Transferencia
 );
 
-CREATE TABLE ventas.Segmento (
-    SegmentoId    TINYINT PRIMARY KEY,
-    Nombre        NVARCHAR(40) NOT NULL UNIQUE
+CREATE TABLE IF NOT EXISTS ventas.segmento (
+    segmento_id smallint PRIMARY KEY,
+    nombre      varchar(40) NOT NULL UNIQUE
 );
 
 /* Cliente analítico: SIN datos personales */
-CREATE TABLE ventas.Cliente (
-    ClienteId     INT IDENTITY PRIMARY KEY,
-    SegmentoId    TINYINT NOT NULL REFERENCES ventas.Segmento(SegmentoId),
-    CiudadId      INT     NOT NULL REFERENCES ventas.Ciudad(CiudadId),
-    FechaAltaUtc  DATETIME2(0) NOT NULL DEFAULT SYSUTCDATETIME()
+CREATE TABLE IF NOT EXISTS ventas.cliente (
+    cliente_id     integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    segmento_id    smallint  NOT NULL REFERENCES ventas.segmento (segmento_id),
+    ciudad_id      integer   NOT NULL REFERENCES ventas.ciudad (ciudad_id),
+    fecha_alta_utc timestamp NOT NULL DEFAULT (now() AT TIME ZONE 'utc')
 );
 
-/* Datos personales: acceso restringido (rol de CRM / facturación, nunca la API de BI) */
-CREATE TABLE pii.ClienteDatos (
-    ClienteId          INT PRIMARY KEY REFERENCES ventas.Cliente(ClienteId),
-    TipoDocumento      VARCHAR(5)    NOT NULL,          -- CC, CE, NIT, PPT, PA
-    NumeroDocumento    VARCHAR(20)   NOT NULL,
-    NombreRazonSocial  NVARCHAR(150) NOT NULL,
-    Email              NVARCHAR(150) NULL,
-    Telefono           VARCHAR(20)   NULL,
-    AutorizaTratamiento BIT          NOT NULL,          -- Ley 1581 art. 9
-    FechaAutorizacionUtc DATETIME2(0) NOT NULL
+/* Datos personales: acceso restringido (CRM / facturación), nunca la API de BI */
+CREATE TABLE IF NOT EXISTS pii.cliente_datos (
+    cliente_id             integer PRIMARY KEY REFERENCES ventas.cliente (cliente_id),
+    tipo_documento         varchar(5)   NOT NULL,       -- CC, CE, NIT, PPT, PA
+    numero_documento       varchar(20)  NOT NULL,
+    nombre_razon_social    varchar(150) NOT NULL,
+    email                  varchar(150),
+    telefono               varchar(20),
+    autoriza_tratamiento   boolean      NOT NULL,       -- Ley 1581, art. 9
+    fecha_autorizacion_utc timestamp    NOT NULL
 );
 
 /* ---------- Hechos ---------- */
-CREATE TABLE ventas.Pedido (
-    PedidoId      BIGINT IDENTITY(100000,1) PRIMARY KEY,
-    ClienteId     INT     NOT NULL REFERENCES ventas.Cliente(ClienteId),
-    CiudadId      INT     NOT NULL REFERENCES ventas.Ciudad(CiudadId),       -- ciudad de entrega
-    MetodoPagoId  TINYINT NOT NULL REFERENCES ventas.MetodoPago(MetodoPagoId),
-    Estado        VARCHAR(12) NOT NULL CONSTRAINT CK_Pedido_Estado CHECK (Estado IN ('PAGADO','ANULADO','PENDIENTE')),
-    FechaUtc      DATETIME2(0) NOT NULL,
-    -- Hora Colombia (UTC-5). PERSISTED + determinista → se puede indexar.
-    FechaCo       AS DATEADD(HOUR, -5, FechaUtc) PERSISTED
+CREATE TABLE IF NOT EXISTS ventas.pedido (
+    pedido_id      bigint GENERATED ALWAYS AS IDENTITY (START WITH 100000) PRIMARY KEY,
+    cliente_id     integer  NOT NULL REFERENCES ventas.cliente (cliente_id),
+    ciudad_id      integer  NOT NULL REFERENCES ventas.ciudad (ciudad_id),   -- ciudad de entrega
+    metodo_pago_id smallint NOT NULL REFERENCES ventas.metodo_pago (metodo_pago_id),
+    estado         varchar(12) NOT NULL CHECK (estado IN ('PAGADO', 'ANULADO', 'PENDIENTE')),
+    fecha_utc      timestamp   NOT NULL,
+    -- Hora de Colombia (UTC-5), calculada y guardada por PostgreSQL → se puede indexar
+    fecha_co       timestamp GENERATED ALWAYS AS (fecha_utc - interval '5 hours') STORED
 );
 
-CREATE TABLE ventas.PedidoDetalle (
-    PedidoId       BIGINT  NOT NULL REFERENCES ventas.Pedido(PedidoId),
-    Linea          SMALLINT NOT NULL,
-    ProductoId     INT     NOT NULL REFERENCES ventas.Producto(ProductoId),
-    Cantidad       INT     NOT NULL CHECK (Cantidad > 0),
-    PrecioUnitario DECIMAL(18,2) NOT NULL,   -- COP sin IVA, después de descuentos
-    CostoUnitario  DECIMAL(18,2) NOT NULL,   -- costo al momento de la venta
-    TasaIva        DECIMAL(5,4)  NOT NULL,
-    CONSTRAINT PK_PedidoDetalle PRIMARY KEY (PedidoId, Linea)
+CREATE TABLE IF NOT EXISTS ventas.pedido_detalle (
+    pedido_id       bigint        NOT NULL REFERENCES ventas.pedido (pedido_id),
+    linea           smallint      NOT NULL,
+    producto_id     integer       NOT NULL REFERENCES ventas.producto (producto_id),
+    cantidad        integer       NOT NULL CHECK (cantidad > 0),
+    precio_unitario numeric(18,2) NOT NULL,   -- COP sin IVA, después de descuentos
+    costo_unitario  numeric(18,2) NOT NULL,   -- costo al momento de la venta
+    tasa_iva        numeric(5,4)  NOT NULL,
+    PRIMARY KEY (pedido_id, linea)
 );
-GO
 
 /* ---------- Índices para las agregaciones del tablero ---------- */
-CREATE INDEX IX_Pedido_FechaCo ON ventas.Pedido (FechaCo, Estado)
-    INCLUDE (ClienteId, CiudadId, MetodoPagoId);
-CREATE INDEX IX_PedidoDetalle_Producto ON ventas.PedidoDetalle (ProductoId)
-    INCLUDE (Cantidad, PrecioUnitario, CostoUnitario, TasaIva);
-GO
-/* En volúmenes grandes (>10M líneas) considerar un índice columnstore:
-   CREATE NONCLUSTERED COLUMNSTORE INDEX NCCI_PedidoDetalle ON ventas.PedidoDetalle
-     (PedidoId, ProductoId, Cantidad, PrecioUnitario, CostoUnitario, TasaIva); */
+CREATE INDEX IF NOT EXISTS ix_pedido_fecha_co ON ventas.pedido (fecha_co)
+    INCLUDE (cliente_id, ciudad_id, metodo_pago_id) WHERE estado = 'PAGADO';
+CREATE INDEX IF NOT EXISTS ix_pedido_detalle_producto ON ventas.pedido_detalle (producto_id);
 
-/* ---------- Vista analítica (única superficie expuesta a la API) ---------- */
-CREATE OR ALTER VIEW ventas.vw_LineaVenta
-AS
-SELECT  p.PedidoId,
-        p.ClienteId,                      -- id interno; la API lo seudonimiza con HMAC antes de responder
-        p.FechaCo,
-        CAST(p.FechaCo AS DATE) AS DiaCo,
-        d.Cantidad,
-        d.PrecioUnitario,
-        d.CostoUnitario,
-        d.TasaIva,
-        pr.Nombre      AS Producto,
-        cat.Nombre     AS Categoria,
-        ci.Departamento,
-        ci.Nombre      AS Ciudad,
-        sg.Nombre      AS Segmento,
-        mp.Nombre      AS MetodoPago
-FROM ventas.Pedido p
-JOIN ventas.PedidoDetalle d ON d.PedidoId    = p.PedidoId
-JOIN ventas.Producto     pr ON pr.ProductoId = d.ProductoId
-JOIN ventas.Categoria   cat ON cat.CategoriaId = pr.CategoriaId
-JOIN ventas.Ciudad       ci ON ci.CiudadId   = p.CiudadId
-JOIN ventas.Cliente      cl ON cl.ClienteId  = p.ClienteId
-JOIN ventas.Segmento     sg ON sg.SegmentoId = cl.SegmentoId
-JOIN ventas.MetodoPago   mp ON mp.MetodoPagoId = p.MetodoPagoId
-WHERE p.Estado = 'PAGADO';
-GO
-
-/* ---------- Usuario de mínimo privilegio para la API ---------- */
-IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = 'rol_api_bi')
-    CREATE ROLE rol_api_bi;
-GRANT SELECT ON ventas.vw_LineaVenta TO rol_api_bi;
-GRANT SELECT ON ventas.Categoria     TO rol_api_bi;
-GRANT SELECT ON ventas.Ciudad        TO rol_api_bi;
-GRANT SELECT ON ventas.Segmento      TO rol_api_bi;
-GRANT SELECT ON ventas.MetodoPago    TO rol_api_bi;
-DENY  SELECT ON SCHEMA::pii          TO rol_api_bi;
-GO
-/* Crear el login (ajuste la contraseña o use autenticación integrada / Managed Identity):
-   CREATE LOGIN api_dashboard WITH PASSWORD = '<<contraseña segura>>';
-   CREATE USER  api_dashboard FOR LOGIN api_dashboard;
-   ALTER ROLE   rol_api_bi ADD MEMBER api_dashboard;                                  */
+/* ---------- Vista analítica (única superficie que la API necesita) ---------- */
+CREATE OR REPLACE VIEW ventas.vw_linea_venta AS
+SELECT  p.pedido_id,
+        p.cliente_id,                 -- id interno; la API lo seudonimiza con HMAC antes de responder
+        p.fecha_co,
+        d.cantidad,
+        d.precio_unitario,
+        d.costo_unitario,
+        d.tasa_iva,
+        pr.nombre   AS producto,
+        cat.nombre  AS categoria,
+        ci.departamento,
+        ci.nombre   AS ciudad,
+        sg.nombre   AS segmento,
+        mp.nombre   AS metodo_pago
+FROM ventas.pedido p
+JOIN ventas.pedido_detalle d ON d.pedido_id    = p.pedido_id
+JOIN ventas.producto      pr ON pr.producto_id = d.producto_id
+JOIN ventas.categoria    cat ON cat.categoria_id = pr.categoria_id
+JOIN ventas.ciudad        ci ON ci.ciudad_id   = p.ciudad_id
+JOIN ventas.cliente       cl ON cl.cliente_id  = p.cliente_id
+JOIN ventas.segmento      sg ON sg.segmento_id = cl.segmento_id
+JOIN ventas.metodo_pago   mp ON mp.metodo_pago_id = p.metodo_pago_id
+WHERE p.estado = 'PAGADO';

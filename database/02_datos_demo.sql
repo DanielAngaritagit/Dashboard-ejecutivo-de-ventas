@@ -1,88 +1,99 @@
 /* =====================================================================
-   Datos de demostración (sintéticos) — ~3 años de pedidos.
-   No contiene datos personales reales.
+   Datos de demostración (sintéticos, PostgreSQL) — ~3 años de pedidos.
+   No contiene datos personales reales. Se ejecuta sobre una base recién creada.
    ===================================================================== */
-USE DashboardVentas;
-SET NOCOUNT ON;
-GO
 
-INSERT ventas.MetodoPago (MetodoPagoId, Nombre) VALUES (1,N'Efectivo'),(2,N'PSE'),(3,N'Tarjeta'),(4,N'Transferencia');
-INSERT ventas.Segmento   (SegmentoId, Nombre)   VALUES (1,N'Persona natural'),(2,N'Pyme'),(3,N'Corporativo'),(4,N'Gobierno');
+INSERT INTO ventas.metodo_pago (metodo_pago_id, nombre) VALUES
+    (1, 'Efectivo'), (2, 'PSE'), (3, 'Tarjeta'), (4, 'Transferencia');
 
-INSERT ventas.Ciudad (CodigoDane, Nombre, Departamento) VALUES
-('11001',N'Bogotá',N'Bogotá D.C.'),
-('05001',N'Medellín',N'Antioquia'),('05266',N'Envigado',N'Antioquia'),('05615',N'Rionegro',N'Antioquia'),
-('76001',N'Cali',N'Valle del Cauca'),('76520',N'Palmira',N'Valle del Cauca'),('76109',N'Buenaventura',N'Valle del Cauca'),
-('08001',N'Barranquilla',N'Atlántico'),('08758',N'Soledad',N'Atlántico'),
-('68001',N'Bucaramanga',N'Santander'),('68276',N'Floridablanca',N'Santander'),
-('13001',N'Cartagena',N'Bolívar'),
-('25754',N'Soacha',N'Cundinamarca'),('25175',N'Chía',N'Cundinamarca'),('25899',N'Zipaquirá',N'Cundinamarca'),
-('54001',N'Cúcuta',N'Norte de Santander'),
-('66001',N'Pereira',N'Risaralda'),('66170',N'Dosquebradas',N'Risaralda'),
-('17001',N'Manizales',N'Caldas'),
-('73001',N'Ibagué',N'Tolima');
+INSERT INTO ventas.segmento (segmento_id, nombre) VALUES
+    (1, 'Persona natural'), (2, 'Pyme'), (3, 'Corporativo'), (4, 'Gobierno');
 
-INSERT ventas.Categoria (Nombre) VALUES (N'Tecnología'),(N'Hogar y oficina'),(N'Alimentos'),(N'Salud y belleza'),(N'Moda');
+INSERT INTO ventas.ciudad (codigo_dane, nombre, departamento) VALUES
+    ('11001', 'Bogotá', 'Bogotá D.C.'),
+    ('05001', 'Medellín', 'Antioquia'), ('05266', 'Envigado', 'Antioquia'), ('05615', 'Rionegro', 'Antioquia'),
+    ('76001', 'Cali', 'Valle del Cauca'), ('76520', 'Palmira', 'Valle del Cauca'), ('76109', 'Buenaventura', 'Valle del Cauca'),
+    ('08001', 'Barranquilla', 'Atlántico'), ('08758', 'Soledad', 'Atlántico'),
+    ('68001', 'Bucaramanga', 'Santander'), ('68276', 'Floridablanca', 'Santander'),
+    ('13001', 'Cartagena', 'Bolívar'),
+    ('25754', 'Soacha', 'Cundinamarca'), ('25175', 'Chía', 'Cundinamarca'), ('25899', 'Zipaquirá', 'Cundinamarca'),
+    ('54001', 'Cúcuta', 'Norte de Santander'),
+    ('66001', 'Pereira', 'Risaralda'), ('66170', 'Dosquebradas', 'Risaralda'),
+    ('17001', 'Manizales', 'Caldas'),
+    ('73001', 'Ibagué', 'Tolima');
 
-INSERT ventas.Producto (Sku, Nombre, CategoriaId, PrecioLista, CostoUnitario, TasaIva)
-SELECT v.Sku, v.Nombre, c.CategoriaId, v.Precio, ROUND(v.Precio * v.K, 0), v.Iva
+INSERT INTO ventas.categoria (nombre) VALUES
+    ('Tecnología'), ('Hogar y oficina'), ('Alimentos'), ('Salud y belleza'), ('Moda');
+
+INSERT INTO ventas.producto (sku, nombre, categoria_id, precio_lista, costo_unitario, tasa_iva)
+SELECT v.sku, v.nombre, c.categoria_id, v.precio, round(v.precio * v.k), v.iva
 FROM (VALUES
- ('TEC-001',N'Portátil Pro 14"',N'Tecnología',3899000,.78,.19),
- ('TEC-002',N'Smartphone X5 128GB',N'Tecnología',1499000,.74,.19),
- ('TEC-003',N'Audífonos inalámbricos',N'Tecnología',289000,.55,.19),
- ('TEC-004',N'Monitor 27" QHD',N'Tecnología',1199000,.72,.19),
- ('HOG-001',N'Silla ergonómica',N'Hogar y oficina',849000,.58,.19),
- ('HOG-002',N'Escritorio elevable',N'Hogar y oficina',1650000,.62,.19),
- ('HOG-003',N'Cafetera espresso',N'Hogar y oficina',529000,.60,.19),
- ('ALI-001',N'Café de origen 500 g',N'Alimentos',38000,.45,.05),
- ('ALI-002',N'Panela orgánica x 6',N'Alimentos',21000,.50,0),
- ('ALI-003',N'Cacao premium 250 g',N'Alimentos',29500,.48,.05),
- ('SAL-001',N'Kit de cuidado facial',N'Salud y belleza',149000,.40,.19),
- ('SAL-002',N'Protector solar FPS 50',N'Salud y belleza',68000,.42,.19),
- ('MOD-001',N'Tenis running',N'Moda',389000,.52,.19),
- ('MOD-002',N'Chaqueta impermeable',N'Moda',259000,.50,.19)
-) v(Sku,Nombre,Cat,Precio,K,Iva)
-JOIN ventas.Categoria c ON c.Nombre = v.Cat;
-GO
+    ('TEC-001', 'Portátil Pro 14"',        'Tecnología',      3899000, .78, .19),
+    ('TEC-002', 'Smartphone X5 128GB',     'Tecnología',      1499000, .74, .19),
+    ('TEC-003', 'Audífonos inalámbricos',  'Tecnología',       289000, .55, .19),
+    ('TEC-004', 'Monitor 27" QHD',         'Tecnología',      1199000, .72, .19),
+    ('HOG-001', 'Silla ergonómica',        'Hogar y oficina',  849000, .58, .19),
+    ('HOG-002', 'Escritorio elevable',     'Hogar y oficina', 1650000, .62, .19),
+    ('HOG-003', 'Cafetera espresso',       'Hogar y oficina',  529000, .60, .19),
+    ('ALI-001', 'Café de origen 500 g',    'Alimentos',         38000, .45, .05),
+    ('ALI-002', 'Panela orgánica x 6',     'Alimentos',         21000, .50, 0),
+    ('ALI-003', 'Cacao premium 250 g',     'Alimentos',         29500, .48, .05),
+    ('SAL-001', 'Kit de cuidado facial',   'Salud y belleza',  149000, .40, .19),
+    ('SAL-002', 'Protector solar FPS 50',  'Salud y belleza',   68000, .42, .19),
+    ('MOD-001', 'Tenis running',           'Moda',             389000, .52, .19),
+    ('MOD-002', 'Chaqueta impermeable',    'Moda',             259000, .50, .19)
+) AS v (sku, nombre, cat, precio, k, iva)
+JOIN ventas.categoria c ON c.nombre = v.cat;
 
-/* Tabla de números auxiliar */
-DROP TABLE IF EXISTS #N;
-SELECT TOP (20000) ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) AS n
-INTO #N FROM sys.all_objects a CROSS JOIN sys.all_objects b;
+/* 900 clientes, repartidos por ciudad con un peso aproximado a su tamaño de mercado */
+INSERT INTO ventas.cliente (segmento_id, ciudad_id, fecha_alta_utc)
+SELECT CASE WHEN x.r < .55 THEN 1 WHEN x.r < .85 THEN 2 WHEN x.r < .95 THEN 3 ELSE 4 END,
+       (SELECT w.ciudad_id FROM (
+            SELECT c.ciudad_id,
+                   sum(v.peso) OVER (ORDER BY c.ciudad_id) AS acum,
+                   sum(v.peso) OVER ()                     AS total
+            FROM ventas.ciudad c
+            JOIN (VALUES ('11001', 30), ('05001', 12), ('05266', 3), ('05615', 3), ('76001', 10), ('76520', 2),
+                         ('76109', 1), ('08001', 7), ('08758', 2), ('68001', 5), ('68276', 2), ('13001', 6),
+                         ('25754', 2), ('25175', 2), ('25899', 1), ('54001', 4), ('66001', 2), ('66170', 1),
+                         ('17001', 2), ('73001', 2)) AS v (codigo, peso) ON v.codigo = c.codigo_dane
+        ) w
+        WHERE w.acum >= x.r2 * w.total
+        ORDER BY w.acum LIMIT 1),
+       (now() AT TIME ZONE 'utc') - floor(random() * 1100) * interval '1 day'
+FROM (SELECT random() AS r, random() AS r2 FROM generate_series(1, 900)) x;
 
-/* 900 clientes */
-INSERT ventas.Cliente (SegmentoId, CiudadId, FechaAltaUtc)
-SELECT CASE WHEN r < 55 THEN 1 WHEN r < 85 THEN 2 WHEN r < 95 THEN 3 ELSE 4 END,
-       1 + ABS(CHECKSUM(NEWID())) % (SELECT COUNT(*) FROM ventas.Ciudad),
-       DATEADD(DAY, -ABS(CHECKSUM(NEWID())) % 1100, SYSUTCDATETIME())
-FROM (SELECT n, ABS(CHECKSUM(NEWID())) % 100 AS r FROM #N WHERE n <= 900) x;
-
-/* ~9.000 pedidos en los últimos 1.100 días, con estacionalidad de diciembre */
-DECLARE @clientes INT = (SELECT COUNT(*) FROM ventas.Cliente);
-INSERT ventas.Pedido (ClienteId, CiudadId, MetodoPagoId, Estado, FechaUtc)
-SELECT c.ClienteId, c.CiudadId,
-       CASE WHEN m < 34 THEN 2 WHEN m < 64 THEN 3 WHEN m < 82 THEN 1 ELSE 4 END,
-       CASE WHEN ABS(CHECKSUM(NEWID())) % 100 < 3 THEN 'ANULADO' ELSE 'PAGADO' END,
-       x.FechaUtc
+/* ~8.000 pedidos en los últimos 1.100 días (07:00–21:00 hora Colombia), diciembre pesa más */
+INSERT INTO ventas.pedido (cliente_id, ciudad_id, metodo_pago_id, estado, fecha_utc)
+SELECT c.cliente_id, c.ciudad_id,
+       CASE WHEN x.m < .34 THEN 2 WHEN x.m < .64 THEN 3 WHEN x.m < .82 THEN 1 ELSE 4 END,
+       CASE WHEN random() < .03 THEN 'ANULADO' ELSE 'PAGADO' END,
+       x.fecha
 FROM (
-    SELECT 1 + ABS(CHECKSUM(NEWID())) % @clientes AS ClienteId,
-           ABS(CHECKSUM(NEWID())) % 100 AS m,
-           DATEADD(MINUTE, 12*60 + ABS(CHECKSUM(NEWID())) % (14*60),       -- 07:00–21:00 COT = 12:00–02:00 UTC
-                   CAST(CAST(DATEADD(DAY, -ABS(CHECKSUM(NEWID())) % 1100, SYSUTCDATETIME()) AS DATE) AS DATETIME2(0))) AS FechaUtc
-    FROM #N WHERE n <= 9000
+    SELECT (SELECT min(cliente_id) FROM ventas.cliente) + floor(random() * 900)::int AS cid,
+           random() AS m,
+           date_trunc('day', (now() AT TIME ZONE 'utc') - floor(random() * 1100) * interval '1 day')
+             + interval '12 hours' + floor(random() * 840) * interval '1 minute' AS fecha
+    FROM generate_series(1, 9000)
 ) x
-JOIN ventas.Cliente c ON c.ClienteId = x.ClienteId
-WHERE MONTH(x.FechaUtc) = 12 OR ABS(CHECKSUM(NEWID())) % 100 < 80;   -- diciembre pesa más
+JOIN ventas.cliente c ON c.cliente_id = x.cid
+WHERE x.fecha <= (now() AT TIME ZONE 'utc')
+  AND (extract(month FROM x.fecha) = 12 OR random() < .8)
+ORDER BY x.fecha;
 
 /* 1 a 3 líneas por pedido */
-INSERT ventas.PedidoDetalle (PedidoId, Linea, ProductoId, Cantidad, PrecioUnitario, CostoUnitario, TasaIva)
-SELECT p.PedidoId, l.n, pr.ProductoId,
-       CASE WHEN pr.PrecioLista > 1000000 THEN 1 ELSE 1 + ABS(CHECKSUM(NEWID())) % 6 END,
-       pr.PrecioLista, pr.CostoUnitario, pr.TasaIva
-FROM ventas.Pedido p
-CROSS APPLY (SELECT n FROM #N WHERE n <= 1 + ABS(CHECKSUM(p.PedidoId, NEWID())) % 3) l
-CROSS APPLY (SELECT TOP 1 * FROM ventas.Producto ORDER BY CHECKSUM(NEWID(), p.PedidoId, l.n)) pr;
-GO
+INSERT INTO ventas.pedido_detalle (pedido_id, linea, producto_id, cantidad, precio_unitario, costo_unitario, tasa_iva)
+SELECT l.pedido_id, l.linea, pr.producto_id,
+       CASE WHEN pr.precio_lista > 1000000 THEN 1 ELSE 1 + floor(random() * 6)::int END,
+       pr.precio_lista, pr.costo_unitario, pr.tasa_iva
+FROM (
+    SELECT p.pedido_id, g.linea,
+           (SELECT min(producto_id) FROM ventas.producto) + floor(random() * 14)::int AS prod
+    FROM ventas.pedido p
+    -- "+ 0 * p.pedido_id" obliga a recalcular el número aleatorio de líneas por cada pedido
+    CROSS JOIN LATERAL generate_series(1, 1 + floor(random() * 3)::int + 0 * p.pedido_id::int) AS g (linea)
+) l
+JOIN ventas.producto pr ON pr.producto_id = l.prod;
 
-SELECT COUNT(*) AS Pedidos FROM ventas.Pedido;
-SELECT COUNT(*) AS Lineas  FROM ventas.PedidoDetalle;
+ANALYZE ventas.pedido;
+ANALYZE ventas.pedido_detalle;
